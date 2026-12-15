@@ -1,6 +1,6 @@
 // Lets the installed app open without a connection. Only this site's own files are cached:
 // Firebase and TMDB requests always go to the network, so the shared list is never served stale from here.
-const CACHE = "movie-night-v2";
+const CACHE = "movie-night-v3";
 const SHELL = ["./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -25,7 +25,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put("./", res.clone()));
+          // Copy the response before handing it to the page: once the page reads it, it can't be copied.
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("./", copy)); }
           return res;
         })
         .catch(() => caches.match("./")),
@@ -37,7 +38,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.match(req).then((hit) =>
       hit ?? fetch(req).then((res) => {
-        if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
       }),
     ),
