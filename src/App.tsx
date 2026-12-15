@@ -16,6 +16,7 @@ import { SignIn } from "./components/SignIn";
 import { AddMovie } from "./components/AddMovie";
 import { StarRating } from "./components/StarRating";
 import { Suggestions } from "./components/Suggestions";
+import { AskAi } from "./components/AskAi";
 import { GroupDialog } from "./components/GroupDialog";
 import { FiltersBar } from "./components/FiltersBar";
 import { MovieCard } from "./components/MovieCard";
@@ -146,6 +147,7 @@ function Queue({ email }: { email: string }) {
   const [pickId, setPickId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [askingAi, setAskingAi] = useState(false);
   const [rateNextId, setRateNextId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const movedGroupMovies = useRef(false);
@@ -274,6 +276,7 @@ function Queue({ email }: { email: string }) {
               <option value="title">Title A–Z</option>
             </select>
             <button className="btn" onClick={() => setSuggesting(true)}>Suggestions</button>
+            <button className="btn" onClick={() => setAskingAi(true)}>Ask an AI</button>
             <button className="btn primary" onClick={() => setAdding(true)}>Add a title</button>
           </div>
         </div>
@@ -311,6 +314,7 @@ function Queue({ email }: { email: string }) {
       <datalist id="tag-suggestions">{tagSuggestions.map((t) => <option key={t} value={t} />)}</datalist>
 
       {suggesting && <Suggestions movies={movies} me={me} userEmail={email} groups={groups} defaultShare={defaultShare} onAdd={addMovie} onClose={() => setSuggesting(false)} />}
+      {askingAi && <AskAi movies={movies} me={me} onClose={() => setAskingAi(false)} />}
       {adding && <AddMovie existing={movies} userEmail={email} groups={groups} defaultShare={defaultShare} onAdd={addMovie} onClose={() => setAdding(false)} />}
       {dialog && (
         <GroupDialog group={dialog.kind === "edit" ? dialog.group : null} me={me} knownEmails={knownEmails}

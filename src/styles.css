@@ -198,3 +198,9 @@ input[type=text], input[type=search], input[type=email], input[type=password], s
 .people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .people li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; min-height: 40px;
   background: var(--surface-2); border-radius: 10px; overflow-wrap: anywhere; }
+
+/* Ask an AI */
+.dialog h3.ask-ai-step { margin: 10px 0 0; font-size: 16px; }
+.dialog-actions.start { justify-content: flex-start; margin-top: 0; }
+.ask-ai > p { margin: 0; }
+input.ask-ai-url { width: 100%; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

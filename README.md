@@ -8,6 +8,8 @@ When you add a title, **Share with** decides who sees it: **Everyone**, **Only m
 
 Unwatched titles also show **On Netflix** / **On HBO Max** badges when they're included with a subscription in Serbia, and the **Streaming in Serbia** filter narrows the list to them. Availability comes from TMDB's watch-provider data (supplied by JustWatch), is looked up when the app opens, and is kept for a day in each person's browser only, never in the shared database. To use another country, change `REGION` in `src/lib/availability.ts`.
 
+**Ask an AI** gets recommendations from ChatGPT, Claude or another AI chat. It builds a markdown summary of your taste: your own ratings, what you've watched, are watching and want to watch, and your best- and least-liked genres. It covers only titles shared with everyone and your own **Only me** ones. Group titles, other people's ratings, notes, names and emails are left out. You can **Copy summary** and paste it into a chat, or make a **24-hour link** for the chat to read. The link is a random, unguessable id served straight from Firestore (`ai_summaries` collection). Anyone who has it can read the summary without signing in until 24 hours after it was made, then the Firestore rules refuse it. Making a new link or **Turn off now** deletes the old one, and expired ones are deleted the next time you open the dialog. The link shows the summary as it was when it was made.
+
 The switch at the top picks Auto (follows your device), Light or Dark. The choice is saved under `nurnhe-theme`, shared with the other apps on nurnhe.github.io, so switching it in one switches them all.
 
 - **Frontend:** React + Vite, deployed to GitHub Pages as an installable web app (manifest, icons and service worker in `public/`)
