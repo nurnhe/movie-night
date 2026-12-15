@@ -96,28 +96,35 @@ service cloud.firestore {
         && validOwnRating(request.resource.data.get('ratings', {}));
     }
 
-    // Taste summaries for AI chats. Anyone who has a summary's random id can read it, without signing in:
-    // a 24-hour one until 24 hours after it was made, a permanent one until its owner deletes it.
-    // Nobody but its owner can list or delete one, and only the owner's app can refresh a permanent one's text.
-    // The owner is stored by uid, not email, because the link is public.
+    // Taste summaries for AI chats, one per person and one per group. Anyone who has a summary's random id
+    // can read it, without signing in, until it's deleted (old 24-hour ones only until 24 hours after they
+    // were made). A personal summary is listed, refreshed and deleted by its owner; a group's (group_id set)
+    // also by any member of that group. The owner is stored by uid, not email, because the link is public.
     function validSummaryText(d) {
       return d.markdown is string && d.markdown.size() <= 200000;
+    }
+
+    function canManageSummary(d) {
+      return verified() && (d.owner_uid == request.auth.uid
+        || (d.get('group_id', null) is string && inGroup(d.group_id)));
     }
 
     match /ai_summaries/{summaryId} {
       allow get: if resource.data.get('permanent', false) == true
         || request.time < resource.data.created_at + duration.value(24, 'h');
-      allow list, delete: if verified() && resource.data.owner_uid == request.auth.uid;
+      allow list, delete: if canManageSummary(resource.data);
       allow create: if isMember()
         && summaryId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
-        && request.resource.data.keys().hasOnly(['owner_uid', 'markdown', 'created_at', 'updated_at', 'permanent'])
+        && request.resource.data.keys().hasOnly(['owner_uid', 'group_id', 'markdown', 'created_at', 'updated_at', 'permanent'])
         && request.resource.data.owner_uid == request.auth.uid
+        && (request.resource.data.get('group_id', null) == null
+            || (request.resource.data.group_id is string && inGroup(request.resource.data.group_id)))
         && validSummaryText(request.resource.data)
         && request.resource.data.created_at == request.time
         && request.resource.data.get('updated_at', request.time) == request.time
         && request.resource.data.get('permanent', false) is bool;
       allow update: if isMember()
-        && resource.data.owner_uid == request.auth.uid
+        && canManageSummary(resource.data)
         && resource.data.get('permanent', false) == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['markdown', 'updated_at'])
         && validSummaryText(request.resource.data)
