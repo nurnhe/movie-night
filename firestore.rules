@@ -96,6 +96,21 @@ service cloud.firestore {
         && validOwnRating(request.resource.data.get('ratings', {}));
     }
 
+    // Taste summaries for AI chats. Anyone who has a summary's random id can read it, without signing in,
+    // for 24 hours after it was made; after that it's refused. Nobody but its owner can list or delete one,
+    // and nobody can change one. The owner is stored by uid, not email, because the link is public.
+    match /ai_summaries/{summaryId} {
+      allow get: if request.time < resource.data.created_at + duration.value(24, 'h');
+      allow list, delete: if verified() && resource.data.owner_uid == request.auth.uid;
+      allow create: if isMember()
+        && summaryId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
+        && request.resource.data.keys().hasOnly(['owner_uid', 'markdown', 'created_at'])
+        && request.resource.data.owner_uid == request.auth.uid
+        && request.resource.data.markdown is string
+        && request.resource.data.markdown.size() <= 200000
+        && request.resource.data.created_at == request.time;
+    }
+
     // Movies shared with only their owner, or with one group. Only the owner can change who sees it.
     match /restricted/{movieId} {
       allow read, delete: if isMember() && canSeeRestricted(resource.data);
