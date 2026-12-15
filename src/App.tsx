@@ -8,6 +8,8 @@ import type { Group, Movie, NewMovie } from "./lib/types";
 import { useMovies } from "./lib/useMovies";
 import { useTmdbRefresh } from "./lib/useTmdbRefresh";
 import { useAvailability } from "./lib/useAvailability";
+import { useSummaryLink } from "./lib/useSummaryLink";
+import { summaryMovies } from "./lib/summary";
 import { availabilityKey } from "./lib/availability";
 import { allTags, emptyFilters, matchesFilters, pickRandom, sortMovies, tagLabel, tagLabels, type Filters, type SortKey } from "./lib/filters";
 import { displayName } from "./lib/groupLogic";
@@ -153,6 +155,7 @@ function Queue({ email }: { email: string }) {
   const movedGroupMovies = useRef(false);
   useTmdbRefresh(access === "member" && !loading, movies, syncFromTmdb);
   const availability = useAvailability(access === "member" && !loading, movies);
+  const summary = useSummaryLink(access === "member" && !loading, movies, me);
   // Only unwatched titles are looked up, so a watched one never counts as streaming.
   const servicesOf = (m: Movie) => { const k = availabilityKey(m); return k && !m.watched ? availability[k]?.services : undefined; };
 
@@ -314,7 +317,7 @@ function Queue({ email }: { email: string }) {
       <datalist id="tag-suggestions">{tagSuggestions.map((t) => <option key={t} value={t} />)}</datalist>
 
       {suggesting && <Suggestions movies={movies} me={me} userEmail={email} groups={groups} defaultShare={defaultShare} onAdd={addMovie} onClose={() => setSuggesting(false)} />}
-      {askingAi && <AskAi movies={movies} me={me} onClose={() => setAskingAi(false)} />}
+      {askingAi && <AskAi count={summaryMovies(movies, me).length} markdown={summary.markdown} link={summary.link} onCreate={summary.create} onTurnOff={summary.turnOff} onClose={() => setAskingAi(false)} />}
       {adding && <AddMovie existing={movies} userEmail={email} groups={groups} defaultShare={defaultShare} onAdd={addMovie} onClose={() => setAdding(false)} />}
       {dialog && (
         <GroupDialog group={dialog.kind === "edit" ? dialog.group : null} me={me} knownEmails={knownEmails}

@@ -57,7 +57,7 @@ export function buildSummary(all: Movie[], me: string, now: Date): string {
   const lines: string[] = [
     "# My movie and TV taste",
     "",
-    `Exported from a shared watchlist app on ${now.toISOString().slice(0, 10)}. Ratings are mine, out of 5 stars (half stars allowed).`,
+    `From a shared watchlist app, last updated ${now.toISOString().slice(0, 10)}. Ratings are mine, out of 5 stars (half stars allowed).`,
     "Please use this to recommend movies, TV shows or anime I'm likely to enjoy, and say briefly why each one fits.",
     "Everything listed below is already watched or already on my list, so don't recommend those.",
     "",

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db } from "../lib/firebase";
 import { firestoreMessage } from "../lib/firestoreErrors";
-import { buildSummary, promptForLink, summaryMovies, summaryUrl, SUMMARY_TTL_HOURS } from "../lib/summary";
-import { createLink, currentLink, turnOffLinks, type SummaryLink } from "../lib/summaryLinks";
-import type { Movie } from "../lib/types";
+import { promptForLink, summaryUrl, SUMMARY_TTL_HOURS } from "../lib/summary";
+import type { SummaryLink } from "../lib/summaryLinks";
 
 interface Props {
-  movies: Movie[];
-  me: string;
+  count: number; // titles in the summary
+  markdown: string;
+  link: SummaryLink | null | undefined; // undefined while checking
+  onCreate: (permanent: boolean) => Promise<void>;
+  onTurnOff: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -21,24 +23,15 @@ function untilText(createdAt: number): string {
   return end.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-export function AskAi({ movies, me, onClose }: Props) {
+export function AskAi({ count, markdown, link, onCreate, onTurnOff, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [link, setLink] = useState<SummaryLink | null | undefined>(undefined); // undefined while checking
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const projectId = db.app.options.projectId ?? "";
-  // Built once when the dialog opens, so the copied text and the link say the same thing.
-  const markdown = useMemo(() => buildSummary(movies, me, new Date()), []);
-  const count = useMemo(() => summaryMovies(movies, me).length, [movies, me]);
   const url = link ? summaryUrl(projectId, link.id) : "";
 
   useEffect(() => { dialog.current?.showModal(); }, []);
-  useEffect(() => {
-    let active = true;
-    currentLink().then((l) => { if (active) setLink(l); }, () => { if (active) setLink(null); });
-    return () => { active = false; };
-  }, []);
 
   async function copy(text: string, what: string) {
     try {
@@ -57,8 +50,7 @@ export function AskAi({ movies, me, onClose }: Props) {
     try { await action(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   }
 
-  const makeLink = () => run(async () => setLink(await createLink(markdown)));
-  const turnOff = () => run(async () => { await turnOffLinks(); setLink(null); });
+  const make = (permanent: boolean) => run(() => onCreate(permanent));
 
   return (
     <dialog ref={dialog} className="dialog" onClose={onClose} aria-labelledby="ask-ai-title">
@@ -83,24 +75,32 @@ export function AskAi({ movies, me, onClose }: Props) {
         ) : link ? (
           <>
             <p className="notice small">
-              <strong>Anyone with this link can read your summary until {untilText(link.createdAt)}.</strong> After that it stops working.
+              {link.permanent
+                ? <><strong>Anyone with this link can read your summary until you turn it off.</strong> It updates by itself whenever you change your list here.</>
+                : <><strong>Anyone with this link can read your summary until {untilText(link.createdAt)}.</strong> After that it stops working.</>}
             </p>
             <input type="text" className="ask-ai-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Summary link" />
             <div className="dialog-actions start">
               <button className="btn primary" onClick={() => copy(promptForLink(url), "prompt")}>{copied === "prompt" ? "Copied" : "Copy link with a question"}</button>
               <button className="btn" onClick={() => copy(url, "link")}>{copied === "link" ? "Copied" : "Copy link"}</button>
-              <button className="btn" onClick={makeLink} disabled={busy}>New link</button>
-              <button className="btn danger" onClick={turnOff} disabled={busy}>Turn off now</button>
+              <button className="btn" onClick={() => make(link.permanent)} disabled={busy}>New link</button>
+              <button className="btn danger" onClick={() => run(onTurnOff)} disabled={busy}>Turn off now</button>
             </div>
-            <p className="muted small">The link shows the summary as it was when you made it. Make a new link after rating more titles; it replaces the old one.</p>
+            <p className="muted small">
+              {link.permanent
+                ? "Save it once in a Claude project's instructions or ChatGPT's custom instructions, then just ask for more picks any time. If it ever leaks, press New link: the old one stops working at once."
+                : "The link shows the summary as it was when you made it. Make a new link after rating more titles; it replaces the old one."}
+            </p>
           </>
         ) : (
           <>
             <p className="muted small">
-              Makes a hard-to-guess web address that an AI chat can read. Anyone who has it can read your summary for {SUMMARY_TTL_HOURS} hours, then it stops working. You can turn it off sooner.
+              Makes a hard-to-guess web address that an AI chat can read. Anyone who has it can read your summary, so share it only with the chat.
+              A 24-hour link stops working by itself. A permanent one keeps working, and stays up to date, until you turn it off.
             </p>
             <div className="dialog-actions start">
-              <button className="btn" onClick={makeLink} disabled={busy}>{busy ? "Making…" : `Make a ${SUMMARY_TTL_HOURS}-hour link`}</button>
+              <button className="btn" onClick={() => make(false)} disabled={busy}>{`Make a ${SUMMARY_TTL_HOURS}-hour link`}</button>
+              <button className="btn" onClick={() => make(true)} disabled={busy}>Make a permanent link</button>
             </div>
           </>
         )}

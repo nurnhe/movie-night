@@ -96,19 +96,32 @@ service cloud.firestore {
         && validOwnRating(request.resource.data.get('ratings', {}));
     }
 
-    // Taste summaries for AI chats. Anyone who has a summary's random id can read it, without signing in,
-    // for 24 hours after it was made; after that it's refused. Nobody but its owner can list or delete one,
-    // and nobody can change one. The owner is stored by uid, not email, because the link is public.
+    // Taste summaries for AI chats. Anyone who has a summary's random id can read it, without signing in:
+    // a 24-hour one until 24 hours after it was made, a permanent one until its owner deletes it.
+    // Nobody but its owner can list or delete one, and only the owner's app can refresh a permanent one's text.
+    // The owner is stored by uid, not email, because the link is public.
+    function validSummaryText(d) {
+      return d.markdown is string && d.markdown.size() <= 200000;
+    }
+
     match /ai_summaries/{summaryId} {
-      allow get: if request.time < resource.data.created_at + duration.value(24, 'h');
+      allow get: if resource.data.get('permanent', false) == true
+        || request.time < resource.data.created_at + duration.value(24, 'h');
       allow list, delete: if verified() && resource.data.owner_uid == request.auth.uid;
       allow create: if isMember()
         && summaryId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
-        && request.resource.data.keys().hasOnly(['owner_uid', 'markdown', 'created_at'])
+        && request.resource.data.keys().hasOnly(['owner_uid', 'markdown', 'created_at', 'updated_at', 'permanent'])
         && request.resource.data.owner_uid == request.auth.uid
-        && request.resource.data.markdown is string
-        && request.resource.data.markdown.size() <= 200000
-        && request.resource.data.created_at == request.time;
+        && validSummaryText(request.resource.data)
+        && request.resource.data.created_at == request.time
+        && request.resource.data.get('updated_at', request.time) == request.time
+        && request.resource.data.get('permanent', false) is bool;
+      allow update: if isMember()
+        && resource.data.owner_uid == request.auth.uid
+        && resource.data.get('permanent', false) == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['markdown', 'updated_at'])
+        && validSummaryText(request.resource.data)
+        && request.resource.data.updated_at == request.time;
     }
 
     // Movies shared with only their owner, or with one group. Only the owner can change who sees it.
