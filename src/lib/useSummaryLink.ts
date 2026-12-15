@@ -1,49 +1,71 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildSummary } from "./summary";
-import { createLink, currentLink, refreshLink, turnOffLinks, type SummaryLink } from "./summaryLinks";
-import type { Movie } from "./types";
+import { buildGroupSummary, buildSummary } from "./summary";
+import { createLink, currentLink, groupOfTarget, refreshLink, turnOffLinks, type SummaryLink, type SummaryTarget } from "./summaryLinks";
+import type { Group, Movie } from "./types";
 
 const REFRESH_DELAY_MS = 3000; // a burst of edits (rating, then tagging) becomes one write
 
-// My "Ask an AI" link, if I have one. A permanent link is rewritten whenever my summary changes while the
-// app is open, so a chat that has the link always reads the current list. `ready` must wait until the
-// whole list has loaded, or a half-loaded list would overwrite the summary.
-export function useSummaryLink(ready: boolean, movies: Movie[], me: string) {
-  const [link, setLink] = useState<SummaryLink | null | undefined>(undefined); // undefined while checking
-  const written = useRef<string | null>(null);
-  const markdown = useMemo(() => buildSummary(movies, me, new Date()), [movies, me]);
+type Links = Record<SummaryTarget, SummaryLink | null | undefined>; // undefined while checking
+
+// My "Ask an AI" link and each of my groups' links. A permanent link is rewritten whenever its summary
+// changes while the app is open (for a group, by whichever member has it open), so a chat that has the
+// link always reads the current list. `ready` must wait until the whole list has loaded, or a half-loaded
+// list would overwrite the summary.
+export function useSummaryLinks(ready: boolean, movies: Movie[], me: string, groups: Group[]) {
+  const [links, setLinks] = useState<Links>({});
+  const written = useRef<Record<string, string>>({}); // link id -> markdown last saved
+  const groupKey = groups.map((g) => g.id).sort().join(",");
+
+  const texts = useMemo(() => {
+    const now = new Date();
+    const out: Record<SummaryTarget, string> = { me: buildSummary(movies, me, now) };
+    for (const g of groups) out[`group:${g.id}`] = buildGroupSummary(movies, g.id, g.members, now);
+    return out;
+  }, [movies, me, groups]);
 
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    currentLink().then((l) => { if (active) setLink(l); }, () => { if (active) setLink(null); });
+    const targets = ["me", ...(groupKey ? groupKey.split(",").map((id) => `group:${id}`) : [])];
+    for (const t of targets) {
+      currentLink(t).then((l) => { if (active) setLinks((cur) => ({ ...cur, [t]: l })); },
+        () => { if (active) setLinks((cur) => ({ ...cur, [t]: null })); });
+    }
     return () => { active = false; };
-  }, [ready]);
+  }, [ready, groupKey]);
 
   useEffect(() => {
-    if (!ready || !link?.permanent || markdown === written.current) return;
+    if (!ready) return;
+    const due = Object.entries(links).filter(([t, l]) => l?.permanent && texts[t] != null && written.current[l.id] !== texts[t]);
+    if (!due.length) return;
     const timer = setTimeout(() => {
-      refreshLink(link.id, markdown).then(
-        () => { written.current = markdown; },
-        (e) => {
-          // Turned off from another device: forget it. Anything else is tried again on the next change.
-          if (typeof e === "object" && e && "code" in e && (e.code === "not-found" || e.code === "permission-denied")) setLink(null);
-        },
-      );
+      for (const [t, l] of due) {
+        const text = texts[t];
+        refreshLink(l!.id, text).then(
+          () => { written.current[l!.id] = text; },
+          (e) => {
+            // Turned off elsewhere: forget it. Anything else is tried again on the next change.
+            if (typeof e === "object" && e && "code" in e && (e.code === "not-found" || e.code === "permission-denied")) {
+              setLinks((cur) => (cur[t]?.id === l!.id ? { ...cur, [t]: null } : cur));
+            }
+          },
+        );
+      }
     }, REFRESH_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [ready, link, markdown]);
+  }, [ready, links, texts]);
 
-  const create = async (permanent: boolean) => {
-    const made = await createLink(markdown, permanent);
-    written.current = markdown;
-    setLink(made);
+  const create = async (target: SummaryTarget) => {
+    const text = texts[target] ?? "";
+    const made = await createLink(target, text);
+    written.current[made.id] = text;
+    setLinks((cur) => ({ ...cur, [target]: made }));
   };
 
-  const turnOff = async () => {
-    await turnOffLinks();
-    setLink(null);
+  const turnOff = async (target: SummaryTarget) => {
+    await turnOffLinks(target);
+    setLinks((cur) => ({ ...cur, [target]: null }));
   };
 
-  return { link, markdown, create, turnOff };
+  return { links, texts, create, turnOff, groupOf: groupOfTarget };
 }

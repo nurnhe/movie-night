@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSummary, genreStats, isExpired, MAX_SUMMARY_CHARS, projectInstructions, summaryMovies, summaryUrl } from "./summary";
+import { buildGroupSummary, buildSummary, genreStats, groupSummaryMovies, memberLabels, isExpired, MAX_SUMMARY_CHARS, projectInstructions, summaryMovies, summaryUrl } from "./summary";
 import type { Movie } from "./types";
 
 const ME = "me@x.com";
@@ -85,5 +85,45 @@ describe("links", () => {
     const made = Date.parse("2026-12-15T00:00:00Z");
     expect(isExpired(made, made + 23 * 3600_000)).toBe(false);
     expect(isExpired(made, made + 24 * 3600_000)).toBe(true);
+  });
+});
+
+describe("buildGroupSummary", () => {
+  const A = "anna@x.com", B = "bob@x.com", OUT = "out@x.com";
+  const list = [
+    movie({ id: "1", title: "Shared Hit", genres: ["Comedy"], watched: true, ratings: { [A]: 5, [B]: 4, [OUT]: 1 } }),
+    movie({ id: "2", title: "Group Pick", shared_with: "group:g1", owner: A, genres: ["Comedy"], watched: true, ratings: { [A]: 1, [B]: 4 } }),
+    movie({ id: "3", title: "Other Group", shared_with: "group:g2", owner: A }),
+    movie({ id: "4", title: "Anna Private", shared_with: "me", owner: A }),
+    movie({ id: "5", title: "Queue Item", shared_with: "group:g1", owner: B }),
+  ];
+  const text = buildGroupSummary(list, "g1", [B, A], now);
+
+  it("covers everyone's and this group's titles only", () => {
+    expect(groupSummaryMovies(list, "g1").map((m) => m.id)).toEqual(["1", "2", "5"]);
+    expect(text).toContain("Shared Hit");
+    expect(text).toContain("Group Pick");
+    expect(text).toContain("## Want to watch\n\n- Queue Item");
+    expect(text).not.toContain("Other Group");
+    expect(text).not.toContain("Anna Private");
+  });
+
+  it("shows each member's rating under a letter, never names, emails or outsiders' ratings", () => {
+    expect(text).toContain("We're 2 friends who watch together: Person A, Person B.");
+    expect(text).toContain("- 4.5/5 (A 5, B 4) · Shared Hit");
+    expect(text).toContain("- 2.5/5 (A 1, B 4) · Group Pick");
+    expect(text).toContain("We disagreed most on: Group Pick.");
+    expect(text).not.toMatch(/anna|bob|@x\.com/i);
+  });
+
+  it("labels members in a stable order", () => {
+    expect([...memberLabels(["b@x", "A@x", "c@x"]).entries()]).toEqual([["a@x", "Person A"], ["b@x", "Person B"], ["c@x", "Person C"]]);
+  });
+
+  it("gives group instructions that talk about us, not me", () => {
+    const g = projectInstructions("https://x", "Serbia", ["Netflix"], true);
+    expect(g).toContain("our group of friends");
+    expect(g).toContain("We're in Serbia");
+    expect(g).not.toContain("My up-to-date");
   });
 });

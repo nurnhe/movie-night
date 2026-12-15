@@ -204,3 +204,5 @@ input[type=text], input[type=search], input[type=email], input[type=password], s
 .dialog-actions.start { justify-content: flex-start; margin-top: 0; }
 .ask-ai > p { margin: 0; }
 input.ask-ai-url { width: 100%; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ask-ai-target { display: flex; align-items: center; gap: 10px; }
+.ask-ai-target span { white-space: nowrap; font-weight: 600; }
