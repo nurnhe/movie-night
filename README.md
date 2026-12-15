@@ -8,7 +8,7 @@ When you add a title, **Share with** decides who sees it: **Everyone**, **Only m
 
 Unwatched titles also show **On Netflix** / **On HBO Max** badges when they're included with a subscription in Serbia, and the **Streaming in Serbia** filter narrows the list to them. Availability comes from TMDB's watch-provider data (supplied by JustWatch), is looked up when the app opens, and is kept for a day in each person's browser only, never in the shared database. To use another country, change `REGION` in `src/lib/availability.ts`.
 
-**Ask an AI** gets recommendations from ChatGPT, Claude or another AI chat. It builds a markdown summary of your taste: your own ratings, what you've watched, are watching and want to watch, and your best- and least-liked genres. It covers only titles shared with everyone and your own **Only me** ones. Group titles, other people's ratings, notes, names and emails are left out. You can **Copy summary** and paste it into a chat, or make a **24-hour link** for the chat to read. The link is a random, unguessable id served straight from Firestore (`ai_summaries` collection). Anyone who has it can read the summary without signing in until 24 hours after it was made, then the Firestore rules refuse it. Making a new link or **Turn off now** deletes the old one, and expired ones are deleted the next time you open the dialog. The link shows the summary as it was when it was made.
+**Ask an AI** gets recommendations from ChatGPT, Claude or another AI chat. It builds a markdown summary of your taste: your own ratings, what you've watched, are watching and want to watch, and your best- and least-liked genres. It covers only titles shared with everyone and your own **Only me** ones. Group titles, other people's ratings, notes, names and emails are left out. You can **Copy summary** and paste it into a chat, or make a **24-hour link** for the chat to read. The link is a random, unguessable id served straight from Firestore (`ai_summaries` collection). Anyone who has it can read the summary without signing in until 24 hours after it was made, then the Firestore rules refuse it. Making a new link or **Turn off now** deletes the old one, and expired ones are deleted the next time you open the dialog. The link shows the summary as it was when it was made. Out of the box the link is Firestore's own REST address, which returns JSON. Claude reads it, but ChatGPT's browser refuses API addresses like that. With the optional summary Worker (setup step 4) the link becomes a clean `https://movie-night-summary.<you>.workers.dev/summary/<id>.md` that returns plain markdown.
 
 The switch at the top picks Auto (follows your device), Light or Dark. The choice is saved under `nurnhe-theme`, shared with the other apps on nurnhe.github.io, so switching it in one switches them all.
 
@@ -70,6 +70,17 @@ The app follows [TMDB's API terms](https://www.themoviedb.org/api-terms-of-use).
    - `VITE_FIREBASE_APP_ID`
    - `VITE_TMDB_TOKEN`
 3. Push to `main` (or run the workflow by hand). The site deploys to `https://<user>.github.io/<repo>/`.
+
+### 4. Clean summary links (optional, free Cloudflare Worker)
+`worker/` is a tiny Cloudflare Worker that serves **Ask an AI** links as plain markdown. It holds no secrets: it only reads the field the Firestore rules already make public for 24 hours. The free Workers plan (100,000 requests a day) is plenty and needs no card.
+1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up). Open **Workers & Pages** once and pick your `workers.dev` subdomain if it asks.
+2. Copy your **Account ID** (on the account home page, or the right side of **Workers & Pages**).
+3. **My Profile > API Tokens > Create Token**, use the **Edit Cloudflare Workers** template, pick your account (zone: all zones is fine), create it and copy the token.
+4. In GitHub **Settings > Secrets and variables > Actions**, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+5. **Actions > Deploy summary Worker > Run workflow**. The log ends with the Worker's address, like `https://movie-night-summary.<you>.workers.dev`.
+6. Add that address as the secret `VITE_SUMMARY_URL`, then **Actions > Deploy to GitHub Pages > Run workflow** so the app starts handing out the clean links.
+
+Without `VITE_SUMMARY_URL` the app keeps using Firestore's address, so nothing breaks if you skip this.
 
 ## Local development
 ```sh

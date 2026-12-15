@@ -1,0 +1,6 @@
+name = "movie-night-summary"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# FIREBASE_PROJECT_ID is passed in by the deploy workflow (.github/workflows/worker.yml).

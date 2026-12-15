@@ -75,6 +75,10 @@ describe("links", () => {
     expect(summaryUrl("my-proj", "abc")).toBe("https://firestore.googleapis.com/v1/projects/my-proj/databases/(default)/documents/ai_summaries/abc?mask.fieldPaths=markdown");
     expect(promptForLink("https://x")).toContain("https://x");
   });
+  it("use the summary Worker's clean .md address when one is set up", () => {
+    expect(summaryUrl("my-proj", "abc", "https://w.example.workers.dev/")).toBe("https://w.example.workers.dev/summary/abc.md");
+    expect(summaryUrl("my-proj", "abc", " ")).toContain("firestore.googleapis.com");
+  });
   it("expire after 24 hours", () => {
     const made = Date.parse("2026-12-15T00:00:00Z");
     expect(isExpired(made, made + 23 * 3600_000)).toBe(false);

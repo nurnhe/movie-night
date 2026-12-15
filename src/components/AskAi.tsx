@@ -31,7 +31,7 @@ export function AskAi({ movies, me, onClose }: Props) {
   // Built once when the dialog opens, so the copied text and the link say the same thing.
   const markdown = useMemo(() => buildSummary(movies, me, new Date()), []);
   const count = useMemo(() => summaryMovies(movies, me).length, [movies, me]);
-  const url = link ? summaryUrl(projectId, link.id) : "";
+  const url = link ? summaryUrl(projectId, link.id, (import.meta.env.VITE_SUMMARY_URL as string | undefined) ?? "") : "";
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {

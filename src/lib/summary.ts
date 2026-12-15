@@ -104,9 +104,12 @@ export function buildSummary(all: Movie[], me: string, now: Date): string {
 export const promptForLink = (url: string) =>
   `Read my movie list at ${url} and recommend 10 movies or shows I'd like that aren't on it, with a line on why each fits.`;
 
-// The public address of a summary. Firestore's REST API serves a document to anyone the rules allow,
-// with no sign-in; the mask keeps the answer to just the markdown.
-export function summaryUrl(projectId: string, id: string): string {
+// The public address of a summary. With a summary Worker set up (VITE_SUMMARY_URL, see README) it's a clean
+// <worker>/summary/<id>.md that returns plain markdown. Otherwise it's Firestore's REST address, which serves the
+// document to anyone the rules allow with no sign-in; the mask keeps the answer to just the markdown.
+export function summaryUrl(projectId: string, id: string, workerUrl = ""): string {
+  const base = workerUrl.trim().replace(/\/+$/, "");
+  if (base) return `${base}/summary/${encodeURIComponent(id)}.md`;
   return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/ai_summaries/${encodeURIComponent(id)}?mask.fieldPaths=markdown`;
 }
 
