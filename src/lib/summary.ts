@@ -104,6 +104,37 @@ export function buildSummary(all: Movie[], me: string, now: Date): string {
 export const promptForLink = (url: string) =>
   `Read my movie list at ${url} and recommend 10 movies or shows I'd like that aren't on it, with a line on why each fits.`;
 
+// Standing instructions for a Claude project (or ChatGPT custom instructions) built around a permanent link,
+// so every chat there fetches the current list first. `region` and `services` describe where we stream from.
+export function projectInstructions(url: string, region: string, services: string[]): string {
+  const streaming = services.length
+    ? `- I'm in ${region} and have ${services.join(" and ")}. Say if you think a pick is likely on one of them, but say it's a guess, since availability changes.\n`
+    : "";
+  return `You help me pick movies, TV shows and anime to watch.
+
+MY LIST
+My up-to-date watchlist and ratings are at:
+${url}
+
+- Fetch this link at the start of every conversation, and again whenever I say I've watched, rated or added something. Never rely on an older copy.
+- The response is JSON. The whole list is the markdown text in fields.markdown.stringValue.
+- If the link fails or says permission denied, tell me. Don't guess my list.
+
+HOW TO READ IT
+- Ratings are mine, out of 5 (half stars allowed). 4.5 to 5 means loved, 3 means fine, 2 or less means disliked. Weigh what I disliked as much as what I loved.
+- "Want to watch" is my queue. "Watching now" is in progress.
+- Tags are our own labels (like "cozy"). Treat them as mood hints.
+
+RECOMMENDING
+- Never recommend anything already on the list, in any section.
+- By default give 5 picks: mostly safe bets that match my taste, plus 1 or 2 less obvious ones. Label which is which.
+- For each pick, give the title, year, type (movie, TV show or anime), length (runtime, or seasons and episode length) and one or two sentences on why it fits, naming titles from my list it's similar to.
+- Avoid generic "greatest of all time" picks unless they really match my taste.
+- Respect what I ask for in the moment (mood, length, genre, "something light", "under 90 minutes", "watching with friends"). If I ask "what should I watch tonight?", also suggest the best match from my own "Want to watch" queue.
+${streaming}- Keep answers short and skimmable. No spoilers.
+`;
+}
+
 // The public address of a summary. Firestore's REST API serves a document to anyone the rules allow,
 // with no sign-in; the mask keeps the answer to just the markdown.
 export function summaryUrl(projectId: string, id: string): string {
