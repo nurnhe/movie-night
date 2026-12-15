@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { db } from "../lib/firebase";
 import { firestoreMessage } from "../lib/firestoreErrors";
-import { promptForLink, summaryUrl, SUMMARY_TTL_HOURS } from "../lib/summary";
+import { REGION, SERVICES, SERVICE_LABELS } from "../lib/availability";
+import { projectInstructions, promptForLink, summaryUrl, SUMMARY_TTL_HOURS } from "../lib/summary";
 import type { SummaryLink } from "../lib/summaryLinks";
 
 interface Props {
@@ -17,6 +18,12 @@ const errorText = (e: unknown) =>
   typeof e === "object" && e && "code" in e && e.code === "permission-denied"
     ? "Firebase's rules don't allow it yet: publish the latest firestore.rules."
     : firestoreMessage(e);
+
+function regionName(code: string): string {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { return code; }
+}
+
+const instructionsFor = (url: string) => projectInstructions(url, regionName(REGION), SERVICES.map((s) => SERVICE_LABELS[s]));
 
 function untilText(createdAt: number): string {
   const end = new Date(createdAt + SUMMARY_TTL_HOURS * 60 * 60 * 1000);
@@ -81,14 +88,16 @@ export function AskAi({ count, markdown, link, onCreate, onTurnOff, onClose }: P
             </p>
             <input type="text" className="ask-ai-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Summary link" />
             <div className="dialog-actions start">
-              <button className="btn primary" onClick={() => copy(promptForLink(url), "prompt")}>{copied === "prompt" ? "Copied" : "Copy link with a question"}</button>
+              {link.permanent
+                ? <button className="btn primary" onClick={() => copy(instructionsFor(url), "instructions")}>{copied === "instructions" ? "Copied" : "Copy instructions for Claude"}</button>
+                : <button className="btn primary" onClick={() => copy(promptForLink(url), "prompt")}>{copied === "prompt" ? "Copied" : "Copy link with a question"}</button>}
               <button className="btn" onClick={() => copy(url, "link")}>{copied === "link" ? "Copied" : "Copy link"}</button>
               <button className="btn" onClick={() => make(link.permanent)} disabled={busy}>New link</button>
               <button className="btn danger" onClick={() => run(onTurnOff)} disabled={busy}>Turn off now</button>
             </div>
             <p className="muted small">
               {link.permanent
-                ? "Save it once in a Claude project's instructions or ChatGPT's custom instructions, then just ask for more picks any time. If it ever leaks, press New link: the old one stops working at once."
+                ? "Copy instructions for Claude gives you the link plus directions on how to read it and recommend from it. In Claude, create a project (say, \"Movie picks\"), paste them into its Instructions, then just ask \"what should I watch tonight?\" in any chat there. If the link ever leaks, press New link: the old one stops working at once, and you paste fresh instructions."
                 : "The link shows the summary as it was when you made it. Make a new link after rating more titles; it replaces the old one."}
             </p>
           </>
