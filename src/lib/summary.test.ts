@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSummary, genreStats, isExpired, MAX_SUMMARY_CHARS, projectInstructions, promptForLink, summaryMovies, summaryUrl } from "./summary";
+import { buildSummary, genreStats, isExpired, MAX_SUMMARY_CHARS, projectInstructions, summaryMovies, summaryUrl } from "./summary";
 import type { Movie } from "./types";
 
 const ME = "me@x.com";
@@ -73,7 +73,6 @@ describe("genreStats", () => {
 describe("links", () => {
   it("point at the summary's markdown through Firestore's public REST address", () => {
     expect(summaryUrl("my-proj", "abc")).toBe("https://firestore.googleapis.com/v1/projects/my-proj/databases/(default)/documents/ai_summaries/abc?mask.fieldPaths=markdown");
-    expect(promptForLink("https://x")).toContain("https://x");
   });
   it("build project instructions around the link, with streaming services when we have some", () => {
     const text = projectInstructions("https://x/abc", "Serbia", ["Netflix", "HBO Max"]);

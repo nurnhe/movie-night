@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { db } from "../lib/firebase";
 import { firestoreMessage } from "../lib/firestoreErrors";
 import { REGION, SERVICES, SERVICE_LABELS } from "../lib/availability";
-import { projectInstructions, promptForLink, summaryUrl, SUMMARY_TTL_HOURS } from "../lib/summary";
+import { projectInstructions, summaryUrl, SUMMARY_TTL_HOURS } from "../lib/summary";
 import type { SummaryLink } from "../lib/summaryLinks";
 
 interface Props {
   count: number; // titles in the summary
   markdown: string;
   link: SummaryLink | null | undefined; // undefined while checking
-  onCreate: (permanent: boolean) => Promise<void>;
+  onCreate: () => Promise<void>;
   onTurnOff: () => Promise<void>;
   onClose: () => void;
 }
@@ -57,7 +57,7 @@ export function AskAi({ count, markdown, link, onCreate, onTurnOff, onClose }: P
     try { await action(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   }
 
-  const make = (permanent: boolean) => run(() => onCreate(permanent));
+  const make = () => run(onCreate);
 
   return (
     <dialog ref={dialog} className="dialog" onClose={onClose} aria-labelledby="ask-ai-title">
@@ -76,7 +76,7 @@ export function AskAi({ count, markdown, link, onCreate, onTurnOff, onClose }: P
           <button className="btn primary" onClick={() => copy(markdown, "text")}>{copied === "text" ? "Copied" : "Copy summary"}</button>
         </div>
 
-        <h3 className="ask-ai-step">Or share a link</h3>
+        <h3 className="ask-ai-step">Or give Claude a link</h3>
         {link === undefined ? (
           <p className="muted small">Checking for a link…</p>
         ) : link ? (
@@ -84,32 +84,28 @@ export function AskAi({ count, markdown, link, onCreate, onTurnOff, onClose }: P
             <p className="notice small">
               {link.permanent
                 ? <><strong>Anyone with this link can read your summary until you turn it off.</strong> It updates by itself whenever you change your list here.</>
-                : <><strong>Anyone with this link can read your summary until {untilText(link.createdAt)}.</strong> After that it stops working.</>}
+                : <><strong>This is an older link that stops working {untilText(link.createdAt)} and doesn't update.</strong> Press New link for one that stays up to date.</>}
             </p>
             <input type="text" className="ask-ai-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Summary link" />
             <div className="dialog-actions start">
-              {link.permanent
-                ? <button className="btn primary" onClick={() => copy(instructionsFor(url), "instructions")}>{copied === "instructions" ? "Copied" : "Copy instructions for Claude"}</button>
-                : <button className="btn primary" onClick={() => copy(promptForLink(url), "prompt")}>{copied === "prompt" ? "Copied" : "Copy link with a question"}</button>}
+              <button className="btn primary" onClick={() => copy(instructionsFor(url), "instructions")}>{copied === "instructions" ? "Copied" : "Copy instructions for Claude"}</button>
               <button className="btn" onClick={() => copy(url, "link")}>{copied === "link" ? "Copied" : "Copy link"}</button>
-              <button className="btn" onClick={() => make(link.permanent)} disabled={busy}>New link</button>
-              <button className="btn danger" onClick={() => run(onTurnOff)} disabled={busy}>Turn off now</button>
+              <button className="btn" onClick={make} disabled={busy}>New link</button>
+              <button className="btn danger" onClick={() => run(onTurnOff)} disabled={busy}>Turn off</button>
             </div>
             <p className="muted small">
-              {link.permanent
-                ? "Copy instructions for Claude gives you the link plus directions on how to read it and recommend from it. In Claude, create a project (say, \"Movie picks\"), paste them into its Instructions, then just ask \"what should I watch tonight?\" in any chat there. If the link ever leaks, press New link: the old one stops working at once, and you paste fresh instructions."
-                : "The link shows the summary as it was when you made it. Make a new link after rating more titles; it replaces the old one."}
+              In Claude, create a project (say, "Movie picks"), paste the instructions into its Instructions, then just ask "what should I watch tonight?" in any chat there.
+              If the link ever leaks, press New link: the old one stops working at once, and you paste fresh instructions.
             </p>
           </>
         ) : (
           <>
             <p className="muted small">
-              Makes a hard-to-guess web address that an AI chat can read. Anyone who has it can read your summary, so share it only with the chat.
-              A 24-hour link stops working by itself. A permanent one keeps working, and stays up to date, until you turn it off.
+              Makes a hard-to-guess web address that Claude can read, so you can set it up once and ask for picks any time.
+              It updates by itself whenever you change your list here. Anyone who has it can read your summary, so share it only with the chat. You can turn it off any time.
             </p>
             <div className="dialog-actions start">
-              <button className="btn" onClick={() => make(false)} disabled={busy}>{`Make a ${SUMMARY_TTL_HOURS}-hour link`}</button>
-              <button className="btn" onClick={() => make(true)} disabled={busy}>Make a permanent link</button>
+              <button className="btn" onClick={make} disabled={busy}>{busy ? "Making…" : "Make a link"}</button>
             </div>
           </>
         )}

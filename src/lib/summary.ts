@@ -100,10 +100,6 @@ export function buildSummary(all: Movie[], me: string, now: Date): string {
   return text;
 }
 
-// What to paste into a chat along with the link.
-export const promptForLink = (url: string) =>
-  `Read my movie list at ${url} and recommend 10 movies or shows I'd like that aren't on it, with a line on why each fits.`;
-
 // Standing instructions for a Claude project (or ChatGPT custom instructions) built around a permanent link,
 // so every chat there fetches the current list first. `region` and `services` describe where we stream from.
 export function projectInstructions(url: string, region: string, services: string[]): string {
